@@ -306,6 +306,11 @@ resource "aws_cloudfront_distribution" "this" {
     )
     origin_id = "api"
 
+    custom_header {
+      name  = "X-Origin-Verify"
+      value = random_password.origin_header.result
+    }
+
     custom_origin_config {
       http_port              = 80
       https_port             = 443
@@ -551,4 +556,4 @@ resource "aws_route53_record" "web" {
     zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
     evaluate_target_health = false
   }
-}
+} 
