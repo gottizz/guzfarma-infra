@@ -38,7 +38,7 @@ guzfarma-infra/
 ```
 
 Cada módulo tiene `variables.tf` (entradas), `outputs.tf` (salidas) y `main.tf`
-con la lista de recursos que faltan crear y su responsable.
+con los recursos que despliega.
 
 ## Requisitos
 
@@ -49,7 +49,7 @@ con la lista de recursos que faltan crear y su responsable.
 ## Primeros pasos
 
 ```bash
-# 1. Estado remoto (solo el Integrante 1, una sola vez)
+# 1. Estado remoto (solo Willian Polo, una sola vez)
 cd bootstrap
 terraform init
 terraform apply                 # anota el output tfstate_bucket
@@ -84,11 +84,11 @@ probar, capturar pantallas y hacer `terraform destroy`.
 
 | Módulo | Responsable | Estado |
 |---|---|---|
-| bootstrap | Integrante 1 | Listo |
-| network | Integrante 1 | Por hacer |
-| security | Integrante 2 | Por hacer |
-| database | Integrante 3 | Por hacer |
-| events | Integrante 3 | Por hacer |
-| compute | Integrante 4 | Por hacer |
-| edge | Integrante 5 | Por hacer |
-| monitoring | Integrante 1 | Por hacer |
+| bootstrap | Willian Polo | Listo |
+| network | Willian Polo | Listo |
+| security | Piero Cárdenas | Listo |
+| database | Fabrizzio Gutiérrez | Listo |
+| events | Fabrizzio Gutiérrez | Listo |
+| compute | Fabricio Colona | Listo |
+| edge | Miller Mudarra | Listo |
+| monitoring | Willian Polo | Listo |
