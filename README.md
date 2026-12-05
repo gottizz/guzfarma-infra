@@ -92,3 +92,17 @@ probar, capturar pantallas y hacer `terraform destroy`.
 | compute | Fabricio Colona | Listo |
 | edge | Miller Mudarra | Listo |
 | monitoring | Willian Polo | Listo |
+
+## Modo demo
+
+Por defecto el entorno dev ahorra costo: 1 NAT Gateway, sin interface endpoints y RDS sin Multi-AZ. Para la exposición se despliega igual que el diagrama, desde `envs/dev`:
+
+```
+terraform apply -var="single_nat_gateway=false" -var="enable_interface_endpoints=true" -var="db_multi_az=true"
+```
+
+Al terminar la demostración se destruye con `terraform destroy`.
+
+## HTTPS
+
+El laboratorio no tiene dominio propio, así que no hay certificado ACM para el ALB. El tráfico entre CloudFront y el ALB va por HTTP (puerto 80).
