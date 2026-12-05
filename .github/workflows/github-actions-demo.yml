@@ -4,6 +4,9 @@ run-name: ${{ github.actor }} esta ejecutando un pipeline
 
 on: [push]
 
+permissions:
+  contents: read
+
 jobs:
   Saludar-Hello-World:
     runs-on: ubuntu-latest
