@@ -50,6 +50,7 @@ data "archive_file" "notif" {
 resource "aws_cloudwatch_log_group" "notif" {
   name              = "/aws/lambda/${local.notif_name}"
   retention_in_days = 90
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
@@ -61,6 +62,10 @@ resource "aws_lambda_function" "notif" {
   handler       = "handler.lambda_handler"
   timeout       = local.notif_timeout
   memory_size   = 128
+
+  tracing_config {
+    mode = "Active"
+  }
 
   filename         = data.archive_file.notif.output_path
   source_code_hash = data.archive_file.notif.output_base64sha256
@@ -138,6 +143,7 @@ data "archive_file" "stock" {
 resource "aws_cloudwatch_log_group" "stock" {
   name              = "/aws/lambda/${local.stock_name}"
   retention_in_days = 90
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
@@ -149,6 +155,10 @@ resource "aws_lambda_function" "stock" {
   handler       = "handler.lambda_handler"
   timeout       = local.stock_timeout
   memory_size   = 256
+
+  tracing_config {
+    mode = "Active"
+  }
 
   filename         = data.archive_file.stock.output_path
   source_code_hash = data.archive_file.stock.output_base64sha256
