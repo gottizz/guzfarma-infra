@@ -22,11 +22,11 @@ Escriban sus nombres aquí:
 
 | Integrante | Nombre | Usuario de GitHub |
 |---|---|---|
-| 1 | | |
-| 2 | | |
-| 3 | | |
-| 4 | | |
-| 5 | | |
+| 1 | Polo Luján, Willian Axel | gottizz |
+| 2 | Cárdenas Julián, Piero | kaneki2455 |
+| 3 | Gutiérrez Gamboa, Fabrizzio Martin | fabrimisho2011-cmyk |
+| 4 | Colona Chávez, Fabricio | R0cketRacoon |
+| 5 | Mudarra Mauricio, Miller | millerj-mm |
 
 ## Qué hace cada uno
 
