@@ -41,6 +41,14 @@ resource "aws_sqs_queue" "orders" {
   tags = local.tags
 }
 
+resource "aws_sqs_queue" "stock_dlq" {
+  name                      = "${local.name}-stock-dlq"
+  message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
+
+  tags = local.tags
+}
+
 data "archive_file" "notif" {
   type        = "zip"
   source_dir  = "${var.lambdas_source_dir}/notif_pedido"
@@ -55,6 +63,8 @@ resource "aws_cloudwatch_log_group" "notif" {
 }
 
 resource "aws_lambda_function" "notif" {
+  #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
+
   function_name = local.notif_name
   description   = "Envía por SES la confirmación de cada pedido de la cola SQS."
   role          = local.notif_role_arn
@@ -62,6 +72,7 @@ resource "aws_lambda_function" "notif" {
   handler       = "handler.lambda_handler"
   timeout       = local.notif_timeout
   memory_size   = 128
+  kms_key_arn   = var.kms_key_arn
 
   tracing_config {
     mode = "Active"
@@ -155,6 +166,11 @@ resource "aws_lambda_function" "stock" {
   handler       = "handler.lambda_handler"
   timeout       = local.stock_timeout
   memory_size   = 256
+  kms_key_arn   = var.kms_key_arn
+
+  dead_letter_config {
+    target_arn = aws_sqs_queue.stock_dlq.arn
+  }
 
   tracing_config {
     mode = "Active"
@@ -309,6 +325,11 @@ data "aws_iam_policy_document" "stock" {
   statement {
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [var.kms_key_arn]
+  }
+
+  statement {
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.stock_dlq.arn]
   }
 }
 
