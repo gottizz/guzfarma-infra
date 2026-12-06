@@ -41,6 +41,14 @@ resource "aws_sqs_queue" "orders" {
   tags = local.tags
 }
 
+resource "aws_sqs_queue" "stock_dlq" {
+  name                      = "${local.name}-stock-dlq"
+  message_retention_seconds = 1209600
+  sqs_managed_sse_enabled   = true
+
+  tags = local.tags
+}
+
 data "archive_file" "notif" {
   type        = "zip"
   source_dir  = "${var.lambdas_source_dir}/notif_pedido"
@@ -50,10 +58,13 @@ data "archive_file" "notif" {
 resource "aws_cloudwatch_log_group" "notif" {
   name              = "/aws/lambda/${local.notif_name}"
   retention_in_days = 90
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
 resource "aws_lambda_function" "notif" {
+  #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
+
   function_name = local.notif_name
   description   = "Envía por SES la confirmación de cada pedido de la cola SQS."
   role          = local.notif_role_arn
@@ -61,6 +72,11 @@ resource "aws_lambda_function" "notif" {
   handler       = "handler.lambda_handler"
   timeout       = local.notif_timeout
   memory_size   = 128
+  kms_key_arn   = var.kms_key_arn
+
+  tracing_config {
+    mode = "Active"
+  }
 
   filename         = data.archive_file.notif.output_path
   source_code_hash = data.archive_file.notif.output_base64sha256
@@ -138,6 +154,7 @@ data "archive_file" "stock" {
 resource "aws_cloudwatch_log_group" "stock" {
   name              = "/aws/lambda/${local.stock_name}"
   retention_in_days = 90
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
@@ -149,6 +166,15 @@ resource "aws_lambda_function" "stock" {
   handler       = "handler.lambda_handler"
   timeout       = local.stock_timeout
   memory_size   = 256
+  kms_key_arn   = var.kms_key_arn
+
+  dead_letter_config {
+    target_arn = aws_sqs_queue.stock_dlq.arn
+  }
+
+  tracing_config {
+    mode = "Active"
+  }
 
   filename         = data.archive_file.stock.output_path
   source_code_hash = data.archive_file.stock.output_base64sha256
@@ -299,6 +325,11 @@ data "aws_iam_policy_document" "stock" {
   statement {
     actions   = ["kms:Decrypt", "kms:GenerateDataKey"]
     resources = [var.kms_key_arn]
+  }
+
+  statement {
+    actions   = ["sqs:SendMessage"]
+    resources = [aws_sqs_queue.stock_dlq.arn]
   }
 }
 
