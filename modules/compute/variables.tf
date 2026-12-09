@@ -142,7 +142,7 @@ variable "certificate_arn" {
 variable "log_retention_days" {
   description = "Retención de logs en CloudWatch (RNF-18)."
   type        = number
-  default     = 90
+  default     = 365
 }
 
 variable "existing_role_arn" {

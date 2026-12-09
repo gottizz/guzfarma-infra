@@ -57,7 +57,7 @@ data "archive_file" "notif" {
 
 resource "aws_cloudwatch_log_group" "notif" {
   name              = "/aws/lambda/${local.notif_name}"
-  retention_in_days = 90
+  retention_in_days = 365
   kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
@@ -65,17 +65,23 @@ resource "aws_cloudwatch_log_group" "notif" {
 resource "aws_lambda_function" "notif" {
   #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
 
-  function_name = local.notif_name
-  description   = "Envía por SES la confirmación de cada pedido de la cola SQS."
-  role          = local.notif_role_arn
-  runtime       = "python3.12"
-  handler       = "handler.lambda_handler"
-  timeout       = local.notif_timeout
-  memory_size   = 128
-  kms_key_arn   = var.kms_key_arn
+  function_name                  = local.notif_name
+  description                    = "Envía por SES la confirmación de cada pedido de la cola SQS."
+  role                           = local.notif_role_arn
+  runtime                        = "python3.12"
+  handler                        = "handler.lambda_handler"
+  timeout                        = local.notif_timeout
+  memory_size                    = 128
+  reserved_concurrent_executions = 5
+  kms_key_arn                    = var.kms_key_arn
 
   tracing_config {
     mode = "Active"
+  }
+
+  vpc_config {
+    subnet_ids         = var.app_subnet_ids
+    security_group_ids = [var.sg_lambda_id]
   }
 
   filename         = data.archive_file.notif.output_path
@@ -153,20 +159,21 @@ data "archive_file" "stock" {
 
 resource "aws_cloudwatch_log_group" "stock" {
   name              = "/aws/lambda/${local.stock_name}"
-  retention_in_days = 90
+  retention_in_days = 365
   kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
 resource "aws_lambda_function" "stock" {
-  function_name = local.stock_name
-  description   = "Consulta en Oracle los productos bajo su stock mínimo y avisa por SNS."
-  role          = local.stock_role_arn
-  runtime       = "python3.12"
-  handler       = "handler.lambda_handler"
-  timeout       = local.stock_timeout
-  memory_size   = 256
-  kms_key_arn   = var.kms_key_arn
+  function_name                  = local.stock_name
+  description                    = "Consulta en Oracle los productos bajo su stock mínimo y avisa por SNS."
+  role                           = local.stock_role_arn
+  runtime                        = "python3.12"
+  handler                        = "handler.lambda_handler"
+  timeout                        = local.stock_timeout
+  memory_size                    = 256
+  reserved_concurrent_executions = 1
+  kms_key_arn                    = var.kms_key_arn
 
   dead_letter_config {
     target_arn = aws_sqs_queue.stock_dlq.arn
@@ -273,8 +280,11 @@ data "aws_iam_policy_document" "notif" {
   }
 
   statement {
-    actions   = ["ses:SendEmail", "ses:SendRawEmail"]
-    resources = ["*"]
+    actions = [
+      "ses:SendEmail",
+      "ses:SendRawEmail",
+    ]
+    resources = [aws_sesv2_email_identity.sender.arn]
   }
 
   statement {

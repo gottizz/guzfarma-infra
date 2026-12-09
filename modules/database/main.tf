@@ -133,6 +133,9 @@ resource "aws_db_instance_role_association" "s3" {
 # --- Respaldos RMAN ----------------------------------------------------------
 
 resource "aws_s3_bucket" "rman" {
+  #checkov:skip=CKV_AWS_18:El logging de acceso S3 requiere un segundo bucket que genera costos; la trazabilidad se cubre con CloudTrail a nivel de cuenta.
+  #checkov:skip=CKV_AWS_144:La replicación entre regiones duplica el costo de almacenamiento; el entorno de desarrollo acepta un RPO de 24 horas.
+
   bucket        = "${local.name}-rman-${data.aws_caller_identity.current.account_id}"
   force_destroy = true
   tags          = local.tags
