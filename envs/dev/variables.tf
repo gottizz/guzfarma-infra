@@ -71,11 +71,23 @@ variable "frontend_image" {
 variable "min_tasks" {
   description = "Mínimo de tareas ECS en horario normal."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "peak_min_tasks" {
   description = "Mínimo de tareas ECS en fines de semana y fin de mes."
   type        = number
-  default     = 4
+  default     = 2
+}
+
+variable "certificate_arn" {
+  description = "ARN del certificado ACM regional para HTTPS en el ALB. Vacío = solo listener HTTP 80 (el laboratorio no tiene dominio)."
+  type        = string
+  default     = ""
+}
+
+variable "reserve_lambda_concurrency" {
+  description = "Reserva concurrencia para notif (5) y stock-monitor (1). Requiere una cuenta con límite mayor a 10 ejecuciones simultáneas; las cuentas nuevas no lo permiten."
+  type        = bool
+  default     = false
 }

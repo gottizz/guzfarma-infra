@@ -2,7 +2,7 @@
 
 **Responsable:** Integrante 5
 
-**Qué crea:** Cognito, API Gateway HTTP con VPC Link y authorizer JWT, CloudFront, WAF (CloudFront y ALB) y Route 53 opcional.
+**Qué crea:** Cognito, API Gateway HTTP con VPC Link y authorizer JWT, CloudFront con VPC Origin hacia el ALB interno, WAF (CloudFront y ALB) y Route 53 opcional.
 
 **Depende de:** network, security, compute
 

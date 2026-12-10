@@ -34,6 +34,11 @@ locals {
 }
 
 resource "aws_s3_bucket" "tfstate" {
+  #checkov:skip=CKV2_AWS_62:El bucket solo guarda el estado de Terraform; no hay procesos que reaccionen a sus eventos.
+  #checkov:skip=CKV_AWS_145:El estado ya está cifrado con SSE-S3 (AES256); una llave KMS solo para el backend agrega costo sin cambiar el riesgo en dev.
+  #checkov:skip=CKV_AWS_18:El logging de acceso S3 requiere un segundo bucket que genera costos; la trazabilidad se cubre con CloudTrail a nivel de cuenta.
+  #checkov:skip=CKV_AWS_144:La replicación entre regiones duplica el costo de almacenamiento; el entorno de desarrollo acepta un RPO de 24 horas.
+
   bucket = local.bucket_name
 
   lifecycle {
@@ -47,6 +52,28 @@ resource "aws_s3_bucket_versioning" "tfstate" {
   versioning_configuration {
     status = "Enabled"
   }
+}
+
+# Borra versiones antiguas del estado a los 90 días y subidas incompletas a los 7.
+resource "aws_s3_bucket_lifecycle_configuration" "tfstate" {
+  bucket = aws_s3_bucket.tfstate.id
+
+  rule {
+    id     = "limpiar-versiones-antiguas"
+    status = "Enabled"
+
+    filter {}
+
+    noncurrent_version_expiration {
+      noncurrent_days = 90
+    }
+
+    abort_incomplete_multipart_upload {
+      days_after_initiation = 7
+    }
+  }
+
+  depends_on = [aws_s3_bucket_versioning.tfstate]
 }
 
 resource "aws_s3_bucket_server_side_encryption_configuration" "tfstate" {

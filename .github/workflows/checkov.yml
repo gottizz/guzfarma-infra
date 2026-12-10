@@ -1,0 +1,38 @@
+﻿name: Checkov Security Scan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  checkov:
+    name: Analisis de seguridad con Checkov
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v7
+
+      - name: Ejecutar Checkov
+        uses: bridgecrewio/checkov-action@master
+        with:
+          directory: .
+          skip_path: terraform/
+          output_format: cli,junitxml
+          output_file_path: console,resultados-checkov.xml
+          soft_fail: false
+
+      - name: Guardar informe Checkov
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-checkov
+          path: resultados-checkov.xml
+          if-no-files-found: warn

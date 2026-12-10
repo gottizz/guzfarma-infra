@@ -1,6 +1,6 @@
 # Copiar como backend.hcl y reemplazar <ACCOUNT_ID> por el output de bootstrap.
 bucket       = "guzfarma-tfstate-<ACCOUNT_ID>"
 key          = "envs/dev/terraform.tfstate"
-region       = "us-east-1"
+region       = "us-east-2" # el bucket de estado se creó en us-east-2; los recursos van en us-east-1 (var.region)
 encrypt      = true
 use_lockfile = true

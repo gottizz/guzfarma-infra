@@ -149,6 +149,7 @@ resource "aws_apigatewayv2_route" "api" {
 }
 
 resource "aws_apigatewayv2_stage" "default" {
+  #checkov:skip=CKV_AWS_76:Los logs de acceso necesitan un log group propio con KMS y retención; en dev se usan las métricas por defecto de API Gateway.
   api_id = aws_apigatewayv2_api.this.id
 
   name        = "$default"
@@ -172,6 +173,7 @@ resource "random_password" "origin_header" {
 }
 
 resource "aws_wafv2_web_acl" "cloudfront" {
+  #checkov:skip=CKV2_AWS_31:Los logs del WAF requieren Kinesis Firehose o un log group aws-waf-logs-*; en dev se usan las métricas y sampled requests, ya activados.
   provider = aws.us_east_1
 
   name  = "${local.name}-cloudfront-waf"
@@ -254,6 +256,28 @@ resource "aws_wafv2_web_acl" "cloudfront" {
   }
 
   rule {
+    name     = "AWSManagedRulesKnownBadInputsRuleSet"
+    priority = 35
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "known-bad-inputs"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
     name     = "RateLimit"
     priority = 40
 
@@ -276,7 +300,62 @@ resource "aws_wafv2_web_acl" "cloudfront" {
   }
 }
 
+# --- CloudFront -> ALB interno por VPC Origin ----------------------------------
+# CloudFront llega al ALB por la red privada de AWS; el ALB no se expone a internet.
+
+resource "aws_cloudfront_vpc_origin" "alb" {
+  vpc_origin_endpoint_config {
+    name                   = "${local.name}-alb"
+    arn                    = var.alb_arn
+    http_port              = 80
+    https_port             = 443
+    origin_protocol_policy = "http-only"
+
+    origin_ssl_protocols {
+      items    = ["TLSv1.2"]
+      quantity = 1
+    }
+  }
+
+  tags = local.tags
+}
+
+# AWS crea este security group al crear el VPC Origin (no se puede crear ni editar a mano).
+data "aws_security_group" "cloudfront_vpc_origin" {
+  filter {
+    name   = "group-name"
+    values = ["CloudFront-VPCOrigins-Service-SG"]
+  }
+
+  filter {
+    name   = "vpc-id"
+    values = [var.vpc_id]
+  }
+
+  depends_on = [aws_cloudfront_vpc_origin.alb]
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
+  #checkov:skip=CKV_AWS_260:Falso positivo: el origen es el security group del VPC Origin de CloudFront, no 0.0.0.0/0.
+  security_group_id            = var.sg_alb_id
+  referenced_security_group_id = data.aws_security_group.cloudfront_vpc_origin.id
+  ip_protocol                  = "tcp"
+  from_port                    = 80
+  to_port                      = 80
+  description                  = "CloudFront VPC Origin to ALB TCP 80"
+}
+
+data "aws_cloudfront_response_headers_policy" "security_headers" {
+  name = "Managed-SecurityHeadersPolicy"
+}
+
 resource "aws_cloudfront_distribution" "this" {
+  #checkov:skip=CKV2_AWS_47:El WAF de CloudFront ya incluye AWSManagedRulesKnownBadInputsRuleSet (Log4j); el control además exige AnonymousIpList, que bloquearía a clientes que navegan con VPN.
+  #checkov:skip=CKV_AWS_374:La venta online no se limita por país en esta etapa del proyecto.
+  #checkov:skip=CKV_AWS_310:Cada comportamiento tiene un solo origen; un origen de respaldo duplicaría toda la infraestructura.
+  #checkov:skip=CKV_AWS_86:Los logs estándar de CloudFront necesitan un bucket S3 con ACL; en dev se usan las métricas de CloudFront.
+  #checkov:skip=CKV_AWS_174:Sin dominio propio se usa el certificado por defecto de CloudFront, que no deja elegir la versión mínima de TLS; con dominio se aplica TLSv1.2_2021.
+  #checkov:skip=CKV_AWS_305:El origen por defecto es el ALB con la app web, que responde la ruta /; no es un bucket S3 estático.
   enabled = true
 
   web_acl_id = aws_wafv2_web_acl.cloudfront.arn
@@ -290,11 +369,8 @@ resource "aws_cloudfront_distribution" "this" {
       value = random_password.origin_header.result
     }
 
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
+    vpc_origin_config {
+      vpc_origin_id = aws_cloudfront_vpc_origin.alb.id
     }
   }
 
@@ -305,6 +381,11 @@ resource "aws_cloudfront_distribution" "this" {
       ""
     )
     origin_id = "api"
+
+    custom_header {
+      name  = "X-Origin-Verify"
+      value = random_password.origin_header.result
+    }
 
     custom_origin_config {
       http_port              = 80
@@ -317,6 +398,9 @@ resource "aws_cloudfront_distribution" "this" {
   default_cache_behavior {
     target_origin_id       = "alb"
     viewer_protocol_policy = "redirect-to-https"
+
+    # Cabeceras de seguridad administradas: HSTS, X-Frame-Options, X-Content-Type-Options, etc.
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
 
     allowed_methods = [
       "GET",
@@ -392,6 +476,7 @@ resource "aws_cloudfront_distribution" "this" {
 }
 
 resource "aws_wafv2_web_acl" "alb" {
+  #checkov:skip=CKV2_AWS_31:Los logs del WAF requieren Kinesis Firehose o un log group aws-waf-logs-*; en dev se usan las métricas y sampled requests, ya activados.
   name  = "${local.name}-alb-waf"
   scope = "REGIONAL"
 
@@ -509,6 +594,28 @@ resource "aws_wafv2_web_acl" "alb" {
   }
 
   rule {
+    name     = "AWSManagedRulesKnownBadInputsRuleSet"
+    priority = 35
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "alb-known-bad-inputs"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
     name     = "RateLimit"
     priority = 40
 
@@ -551,43 +658,4 @@ resource "aws_route53_record" "web" {
     zone_id                = aws_cloudfront_distribution.this.hosted_zone_id
     evaluate_target_health = false
   }
-}
-
-
-
-# TODO (Integrante 5)
-#
-# --- Usuarios (Cognito) ---
-# [ ] aws_cognito_user_pool.this            password_policy, mfa_configuration = "OPTIONAL"
-#                                           (MFA obligatorio para el grupo de personal interno, RNF-14)
-# [ ] aws_cognito_user_pool_client.web      sin secret, flujos de usuario y contraseña + OAuth code,
-#                                           access_token_validity = 60 minutos
-# [ ] aws_cognito_user_group                administrador, farmaceutico, vendedor, cliente
-#
-# --- API (pasos 3 y 4) ---
-# [ ] aws_apigatewayv2_api.this             protocol_type = "HTTP"
-# [ ] aws_apigatewayv2_vpc_link.this        subnet_ids = var.app_subnet_ids, security_group_ids = [var.sg_vpclink_id]
-# [ ] aws_apigatewayv2_integration.alb      integration_type = "HTTP_PROXY", connection_type = "VPC_LINK",
-#                                           integration_uri = var.alb_listener_arn, integration_method = "ANY"
-# [ ] aws_apigatewayv2_authorizer.cognito   authorizer_type = "JWT", issuer = URL del user pool, audience = [client id]
-# [ ] aws_apigatewayv2_route.api            route_key = "ANY /api/{proxy+}", authorization_type = "JWT"
-# [ ] aws_apigatewayv2_stage.default        auto_deploy = true,
-#                                           default_route_settings { throttling_rate_limit / burst_limit = var.api_throttle_* }
-#
-# --- Borde (pasos 1 y 2) ---
-# [ ] aws_wafv2_web_acl.cloudfront          provider = aws.us_east_1, scope = "CLOUDFRONT"
-#                                           reglas: AWSManagedRulesCommonRuleSet, AWSManagedRulesSQLiRuleSet,
-#                                           AWSManagedRulesAmazonIpReputationList, rate_based_statement limit = var.waf_rate_limit
-# [ ] aws_cloudfront_distribution.this      web_acl_id = WAF de CloudFront
-#                                           origen "alb": domain_name = var.alb_dns_name (default_cache_behavior, /*)
-#                                           origen "api": dominio de API Gateway (ordered_cache_behavior "/api/*", sin caché)
-#                                           Agregar un encabezado secreto (custom_header) al origen ALB.
-#                                           viewer_certificate: cloudfront_default_certificate si no hay dominio propio
-# [ ] aws_wafv2_web_acl.alb                 scope = "REGIONAL", mismas reglas + regla que bloquea si falta
-#                                           el encabezado secreto de CloudFront
-# [ ] aws_wafv2_web_acl_association.alb     resource_arn = var.alb_arn
-#
-# --- DNS (opcional, solo con dominio propio) ---
-# [ ] aws_route53_record.web                count = local.custom_domain ? 1 : 0, alias -> CloudFront
-#
-# Criterio de terminado: la URL de CloudFront carga la web, y /api/* sin token responde 401.
+} 

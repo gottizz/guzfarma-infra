@@ -54,6 +54,8 @@ module "events" {
   ses_sender_email   = var.ses_sender_email
   admin_email        = var.admin_email
   existing_role_arn  = var.lab_role_arn
+
+  reserve_lambda_concurrency = var.reserve_lambda_concurrency
 }
 
 module "compute" {
@@ -62,7 +64,6 @@ module "compute" {
   project              = var.project
   environment          = var.environment
   vpc_id               = module.network.vpc_id
-  public_subnet_ids    = module.network.public_subnet_ids
   app_subnet_ids       = module.network.app_subnet_ids
   sg_alb_id            = module.security.sg_alb_id
   sg_app_id            = module.security.sg_app_id
@@ -76,10 +77,11 @@ module "compute" {
   orders_queue_arn     = module.events.orders_queue_arn
   existing_role_arn    = var.lab_role_arn
 
-  api_image      = var.api_image
-  frontend_image = var.frontend_image
-  min_tasks      = var.min_tasks
-  peak_min_tasks = var.peak_min_tasks
+  api_image       = var.api_image
+  frontend_image  = var.frontend_image
+  min_tasks       = var.min_tasks
+  peak_min_tasks  = var.peak_min_tasks
+  certificate_arn = var.certificate_arn
 }
 
 module "edge" {
@@ -97,6 +99,8 @@ module "edge" {
   alb_listener_arn = module.compute.alb_listener_arn
   app_subnet_ids   = module.network.app_subnet_ids
   sg_vpclink_id    = module.security.sg_vpclink_id
+  vpc_id           = module.network.vpc_id
+  sg_alb_id        = module.security.sg_alb_id
 }
 
 module "monitoring" {
@@ -112,4 +116,7 @@ module "monitoring" {
   db_instance_id    = module.database.db_instance_id
   dlq_name          = module.events.dlq_name
   stock_lambda_name = module.events.stock_lambda_name
+
+  waf_cloudfront_metric_name = module.edge.waf_cloudfront_metric_name
+  waf_alb_metric_name        = module.edge.waf_alb_metric_name
 }

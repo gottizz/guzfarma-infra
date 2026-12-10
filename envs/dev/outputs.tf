@@ -27,3 +27,8 @@ output "cognito_user_pool_id" {
   description = "User pool de Cognito."
   value       = module.edge.cognito_user_pool_id
 }
+
+output "lambda_migracion" {
+  description = "Ejecutar una vez tras el apply para crear el esquema: aws lambda invoke --function-name <valor> salida.json"
+  value       = module.events.migrate_lambda_name
+}

@@ -19,11 +19,6 @@ variable "vpc_id" {
   type        = string
 }
 
-variable "public_subnet_ids" {
-  description = "Subredes públicas para los nodos del ALB (module.network)."
-  type        = list(string)
-}
-
 variable "app_subnet_ids" {
   description = "Subredes privadas para las tareas ECS (module.network)."
   type        = list(string)
@@ -110,9 +105,9 @@ variable "min_tasks" {
 }
 
 variable "max_tasks" {
-  description = "Máximo de tareas (RNF-09)."
+  description = "Máximo de tareas (RNF-12, picos de 7000 usuarios)."
   type        = number
-  default     = 8
+  default     = 40
 }
 
 variable "cpu_target" {
@@ -142,7 +137,7 @@ variable "certificate_arn" {
 variable "log_retention_days" {
   description = "Retención de logs en CloudWatch (RNF-18)."
   type        = number
-  default     = 90
+  default     = 365
 }
 
 variable "existing_role_arn" {

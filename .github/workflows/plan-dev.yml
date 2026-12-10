@@ -1,0 +1,77 @@
+# Plan del proyecto Guzfarma completo (envs/dev) en us-east-1, SIN apply.
+# Muestra en el CI lo que se crearía en AWS sin gastar: el apply del stack completo
+# (RDS Oracle, NAT, ECS, CloudFront, WAF) se hace a mano el día de la demo y se destruye al terminar.
+name: Plan dev (Guzfarma)
+
+run-name: ${{ github.actor }} revisa el plan de Guzfarma en dev
+
+on:
+  push:
+    branches: [development]
+    paths:
+      - "envs/**"
+      - "modules/**"
+      - "lambdas/**"
+      - ".github/workflows/plan-dev.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: guzfarma-dev-plan
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    environment: dev
+    defaults:
+      run:
+        working-directory: envs/dev
+    env:
+      # Región de los recursos del proyecto (fija) y región del bucket de estado
+      # (TF_STATE_REGION si existe; si no, la misma que ya usa el lab 09).
+      REGION_PROYECTO: us-east-1
+      REGION_ESTADO: ${{ vars.TF_STATE_REGION || vars.AWS_REGION }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Credenciales AWS por OIDC
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: 1.10.5
+
+      - name: Terraform init
+        run: >
+          terraform init -input=false
+          -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          -backend-config="key=envs/dev/terraform.tfstate"
+          -backend-config="region=${REGION_ESTADO}"
+          -backend-config="encrypt=true"
+          -backend-config="use_lockfile=true"
+
+      - name: Terraform plan (sin apply)
+        run: >
+          terraform plan -input=false -lock=false -no-color
+          -var="region=${REGION_PROYECTO}"
+          -var="ses_sender_email=${{ vars.SES_SENDER_EMAIL || 'notificaciones@ejemplo.com' }}"
+          -var="admin_email=${{ vars.ADMIN_EMAIL || 'admin@ejemplo.com' }}"
+          | tee plan.txt
+
+      - name: Resumen del plan
+        if: always()
+        run: |
+          {
+            echo "## Plan de Guzfarma (envs/dev, ${REGION_PROYECTO})"
+            echo '```'
+            grep -E "^Plan:|No changes" plan.txt || echo "El plan no terminó; revisa el log del paso anterior."
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

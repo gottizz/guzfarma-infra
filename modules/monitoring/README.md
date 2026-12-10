@@ -2,9 +2,9 @@
 
 **Responsable:** Integrante 1
 
-**Qué crea:** Alarmas de CloudWatch (latencia, 5xx, CPU, almacenamiento, DLQ, errores de Lambda) hacia SNS.
+**Qué crea:** Alarmas de CloudWatch (latencia, 5xx, CPU, almacenamiento, DLQ, errores de Lambda, bloqueos del WAF) hacia SNS.
 
-**Depende de:** compute, database, events
+**Depende de:** compute, database, events, edge
 
 ## Cómo trabajar
 

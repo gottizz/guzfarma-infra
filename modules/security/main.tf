@@ -17,11 +17,9 @@ locals {
 }
 
 data "aws_region" "current" {}
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
-}
 
 resource "aws_security_group" "groups" {
+  #checkov:skip=CKV2_AWS_5:Falso positivo con for_each: los grupos se asocian en los módulos compute, database, events y edge.
   for_each               = local.groups
   name_prefix            = "${local.name}-${each.key}-"
   description            = each.value
@@ -55,6 +53,7 @@ locals {
   }
 }
 resource "aws_vpc_security_group_ingress_rule" "from_sg" {
+  #checkov:skip=CKV_AWS_260:Falso positivo: el origen es otro security group (referenced_security_group_id), no 0.0.0.0/0.
   for_each                     = local.ingress_sg
   security_group_id            = aws_security_group.groups[each.value.target].id
   referenced_security_group_id = aws_security_group.groups[each.value.source].id
@@ -73,16 +72,8 @@ resource "aws_vpc_security_group_egress_rule" "to_sg" {
   description                  = "${each.value.source} to ${each.value.target} TCP ${each.value.port}"
 }
 
-# ALB solo recibe HTTP(S) desde el rango administrado de CloudFront.
-resource "aws_vpc_security_group_ingress_rule" "alb_cloudfront" {
-  for_each          = toset(["80", "443"])
-  security_group_id = aws_security_group.groups["alb"].id
-  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
-  ip_protocol       = "tcp"
-  from_port         = tonumber(each.value)
-  to_port           = tonumber(each.value)
-  description       = "CloudFront origin-facing TCP ${each.value}"
-}
+# La entrada de CloudFront al ALB (VPC Origin) se define en el módulo edge, porque usa
+# el security group que AWS crea junto con el VPC Origin.
 
 # HTTPS público de salida: pasarela de pago vía NAT (y AWS si no hay endpoints).
 resource "aws_vpc_security_group_egress_rule" "app_https" {
@@ -131,6 +122,19 @@ resource "aws_kms_key" "main" {
         Action    = ["kms:Decrypt", "kms:GenerateDataKey*"]
         Resource  = "*"
       },
+      {
+        Sid       = "CloudWatchLogs"
+        Effect    = "Allow"
+        Principal = { Service = "logs.${data.aws_region.current.name}.amazonaws.com" }
+        Action = [
+          "kms:Encrypt",
+          "kms:Decrypt",
+          "kms:ReEncrypt*",
+          "kms:GenerateDataKey*",
+          "kms:DescribeKey"
+        ]
+        Resource = "*"
+      },
     ]
   })
 
@@ -141,20 +145,23 @@ resource "aws_kms_alias" "main" {
   target_key_id = aws_kms_key.main.key_id
 }
 resource "aws_secretsmanager_secret" "payment" {
+  #checkov:skip=CKV2_AWS_57:La rotación automática necesita una Lambda que conozca la API de la pasarela; las credenciales se cargan y rotan a mano fuera de Terraform.
   name                    = "${local.name}/payment"
   description             = "Payment gateway credentials; populate securely outside Terraform"
   kms_key_id              = aws_kms_key.main.arn
-  recovery_window_in_days = 7
+  recovery_window_in_days = var.secret_recovery_window_days
   tags                    = local.tags
 }
 # No crear aws_secretsmanager_secret_version: nunca guardar credenciales en el código.
 resource "aws_ssm_parameter" "stock_minimo_default" {
+  #checkov:skip=CKV2_AWS_34:Es configuración no sensible (stock mínimo por defecto), no un secreto.
   name  = "${local.parameter_prefix}stock_minimo_default"
   type  = "String"
   value = "10"
   tags  = local.tags
 }
 resource "aws_ssm_parameter" "timeout_pasarela_ms" {
+  #checkov:skip=CKV2_AWS_34:Es configuración no sensible (timeout de la pasarela en ms), no un secreto.
   name  = "${local.parameter_prefix}timeout_pasarela_ms"
   type  = "String"
   value = "10000"

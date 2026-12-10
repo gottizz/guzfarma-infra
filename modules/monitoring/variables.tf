@@ -83,3 +83,19 @@ variable "rds_allocated_storage_gb" {
   type        = number
   default     = 20
 }
+
+variable "waf_cloudfront_metric_name" {
+  description = "Métrica del WAF de CloudFront (module.edge)."
+  type        = string
+}
+
+variable "waf_alb_metric_name" {
+  description = "Métrica del WAF del ALB (module.edge)."
+  type        = string
+}
+
+variable "waf_blocked_threshold" {
+  description = "Solicitudes bloqueadas por WAF en 10 minutos que disparan alerta (RNF-15)."
+  type        = number
+  default     = 500
+}

@@ -22,6 +22,7 @@ data "aws_partition" "current" {}
 # =============================================================================
 
 resource "aws_ecr_repository" "api" {
+  #checkov:skip=CKV_AWS_51:Etiquetas mutables para reutilizar la etiqueta latest en el laboratorio; cada imagen se escanea al subirla (scan_on_push).
   name                 = "${local.name}-api"
   image_tag_mutability = "MUTABLE"
   force_delete         = true # dev: permite terraform destroy aunque haya imágenes
@@ -39,6 +40,7 @@ resource "aws_ecr_repository" "api" {
 }
 
 resource "aws_ecr_repository" "web" {
+  #checkov:skip=CKV_AWS_51:Etiquetas mutables para reutilizar la etiqueta latest en el laboratorio; cada imagen se escanea al subirla (scan_on_push).
   name                 = "${local.name}-web"
   image_tag_mutability = "MUTABLE"
   force_delete         = true
@@ -88,10 +90,15 @@ locals {
 # =============================================================================
 
 resource "aws_lb" "this" {
-  name                       = "${local.name}-alb"
-  internal                   = false
+  #checkov:skip=CKV_AWS_91:Los logs de acceso del ALB requieren otro bucket S3; en dev se usan las métricas del ALB en CloudWatch.
+  #checkov:skip=CKV_AWS_150:El entorno dev se destruye al terminar cada laboratorio; la protección contra borrado bloquearía terraform destroy.
+  #checkov:skip=CKV2_AWS_28:Falso positivo: el ALB sí tiene WAF (aws_wafv2_web_acl_association.alb en el módulo edge); Checkov no relaciona recursos entre módulos.
+  name = "${local.name}-alb"
+  # Interno: CloudFront entra por VPC Origin y API Gateway por VPC Link, ambos privados.
+  # Un ALB público no es alcanzable desde el VPC Link (API Gateway respondía 503).
+  internal                   = true
   load_balancer_type         = "application"
-  subnets                    = var.public_subnet_ids
+  subnets                    = var.app_subnet_ids
   security_groups            = [var.sg_alb_id]
   drop_invalid_header_fields = true
   enable_deletion_protection = false # dev
@@ -101,6 +108,7 @@ resource "aws_lb" "this" {
 
 # Frontend (nginx :80)
 resource "aws_lb_target_group" "web" {
+  #checkov:skip=CKV_AWS_378:El TLS termina en CloudFront; el ALB y las tareas ECS se comunican por HTTP dentro de subredes privadas.
   name                 = "${local.name}-web"
   port                 = 80
   protocol             = "HTTP"
@@ -123,6 +131,7 @@ resource "aws_lb_target_group" "web" {
 
 # API (:8080). RNF-02: thresholds 2 e intervalo 30 s.
 resource "aws_lb_target_group" "api" {
+  #checkov:skip=CKV_AWS_378:El TLS termina en CloudFront; el ALB y las tareas ECS se comunican por HTTP dentro de subredes privadas.
   name                 = "${local.name}-api"
   port                 = 8080
   protocol             = "HTTP"
@@ -146,6 +155,7 @@ resource "aws_lb_target_group" "api" {
 
 # Puerto 80: si hay certificado redirige a 443; si no, envía al frontend.
 resource "aws_lb_listener" "http" {
+  #checkov:skip=CKV_AWS_2:El laboratorio no tiene dominio ni certificado ACM; el ALB solo recibe tráfico de CloudFront (prefix list + X-Origin-Verify) y CloudFront obliga HTTPS al usuario.
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"
@@ -221,12 +231,14 @@ locals {
 resource "aws_cloudwatch_log_group" "api" {
   name              = "/ecs/${local.name}/api"
   retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 
 resource "aws_cloudwatch_log_group" "web" {
   name              = "/ecs/${local.name}/web"
   retention_in_days = var.log_retention_days
+  kms_key_id        = var.kms_key_arn
   tags              = local.tags
 }
 

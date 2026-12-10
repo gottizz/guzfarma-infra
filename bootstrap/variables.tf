@@ -5,7 +5,7 @@ variable "project" {
 }
 
 variable "region" {
-  description = "Región de AWS."
+  description = "Región del bucket de estado. Ya existe en us-east-2 (cuenta 437187012215); los recursos del proyecto van en us-east-1."
   type        = string
-  default     = "us-east-1"
+  default     = "us-east-2"
 }

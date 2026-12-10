@@ -22,3 +22,13 @@ output "cognito_client_id" {
   description = "ID del cliente web de Cognito."
   value       = aws_cognito_user_pool_client.web.id
 }
+
+output "waf_cloudfront_metric_name" {
+  description = "Nombre de métrica (dimensión WebACL) del WAF de CloudFront, para la alarma de bloqueos."
+  value       = aws_wafv2_web_acl.cloudfront.visibility_config[0].metric_name
+}
+
+output "waf_alb_metric_name" {
+  description = "Nombre de métrica (dimensión WebACL) del WAF del ALB, para la alarma de bloqueos."
+  value       = aws_wafv2_web_acl.alb.visibility_config[0].metric_name
+}

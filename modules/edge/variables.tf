@@ -80,3 +80,13 @@ variable "cognito_callback_urls" {
   type        = list(string)
   default     = ["http://localhost:3000/callback"]
 }
+
+variable "vpc_id" {
+  description = "VPC del ALB (para encontrar el security group del VPC Origin de CloudFront)."
+  type        = string
+}
+
+variable "sg_alb_id" {
+  description = "Security group del ALB: recibe la regla de entrada desde CloudFront."
+  type        = string
+}
