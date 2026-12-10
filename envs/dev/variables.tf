@@ -79,3 +79,9 @@ variable "peak_min_tasks" {
   type        = number
   default     = 2
 }
+
+variable "certificate_arn" {
+  description = "ARN del certificado ACM regional para HTTPS en el ALB. Vacío = solo listener HTTP 80 (el laboratorio no tiene dominio)."
+  type        = string
+  default     = ""
+}
