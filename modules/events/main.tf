@@ -63,6 +63,7 @@ resource "aws_cloudwatch_log_group" "notif" {
 }
 
 resource "aws_lambda_function" "notif" {
+  #checkov:skip=CKV_AWS_117:Fuera de la VPC a propósito (diagrama): solo envía correos por SES y no accede a recursos privados.
   #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
   #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
 
@@ -80,10 +81,8 @@ resource "aws_lambda_function" "notif" {
     mode = "Active"
   }
 
-  vpc_config {
-    subnet_ids         = var.app_subnet_ids
-    security_group_ids = [var.sg_lambda_id]
-  }
+  # Fuera de la VPC, como en el diagrama: solo llama a SES (API pública) y no toca la BD.
+  # Dentro de la VPC necesitaría permisos de ENI (AWSLambdaVPCAccessExecutionRole) sin ganar nada.
 
   filename         = data.archive_file.notif.output_path
   source_code_hash = data.archive_file.notif.output_base64sha256
