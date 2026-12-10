@@ -139,8 +139,11 @@ resource "aws_sns_topic_subscription" "admin" {
 # junto al handler, con ruedas para Linux x86_64 / Python 3.12, sin importar el
 # sistema operativo desde el que se ejecute Terraform. Requiere `pip` en el PATH.
 resource "terraform_data" "stock_deps" {
+  # Se reinstala si cambia requirements.txt o si falta vendor/ (vendor/ no se sube al repo,
+  # así que en un clon nuevo o en el CI no existe). timestamp() siempre cambia y fuerza la instalación.
   triggers_replace = [
     filesha256("${var.lambdas_source_dir}/stock_monitor/requirements.txt"),
+    fileexists("${var.lambdas_source_dir}/stock_monitor/vendor/oracledb/__init__.py") ? "vendor-presente" : timestamp(),
   ]
 
   provisioner "local-exec" {
