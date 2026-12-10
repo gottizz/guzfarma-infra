@@ -71,11 +71,11 @@ variable "frontend_image" {
 variable "min_tasks" {
   description = "Mínimo de tareas ECS en horario normal."
   type        = number
-  default     = 2
+  default     = 1
 }
 
 variable "peak_min_tasks" {
   description = "Mínimo de tareas ECS en fines de semana y fin de mes."
   type        = number
-  default     = 4
+  default     = 2
 }
