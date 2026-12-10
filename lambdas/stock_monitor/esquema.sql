@@ -2,10 +2,10 @@
 -- La Lambda stock-monitor consulta esta tabla una vez al día:
 --   SELECT codigo, nombre, stock, stock_minimo FROM productos WHERE stock < stock_minimo
 --
--- Cómo cargarlo: RDS está en subredes privadas y solo acepta conexiones desde los
--- security groups app y lambda. Se ejecuta desde el contenedor de la API (ECS Exec)
--- o desde la herramienta de migraciones de la app, con el usuario maestro cuyo
--- secreto administra RDS en Secrets Manager.
+-- Cómo cargarlo: RDS está en subredes privadas, así que lo ejecuta la Lambda de
+-- migración (migrar.py, viaja en el mismo paquete que stock-monitor):
+--   aws lambda invoke --function-name guzfarma-dev-db-migrate salida.json
+-- Se puede correr varias veces: lo que ya existe se omite.
 
 CREATE TABLE productos (
   codigo        VARCHAR2(20)   NOT NULL,

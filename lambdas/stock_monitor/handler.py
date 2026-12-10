@@ -34,13 +34,17 @@ def leer_credenciales():
     return secreto["username"], secreto["password"]
 
 
-def obtener_productos_bajo_minimo():
+def conectar():
+    """Abre la conexión a Oracle con las credenciales del secreto de RDS (la usa también migrar.py)."""
     import oracledb  # modo thin: no requiere Oracle Client
 
     usuario, clave = leer_credenciales()
     dsn = f"{os.environ['DB_HOST']}:{os.environ['DB_PORT']}/{os.environ['DB_SERVICE']}"
+    return oracledb.connect(user=usuario, password=clave, dsn=dsn)
 
-    conexion = oracledb.connect(user=usuario, password=clave, dsn=dsn)
+
+def obtener_productos_bajo_minimo():
+    conexion = conectar()
     try:
         with conexion.cursor() as cursor:
             cursor.execute(CONSULTA)
@@ -63,10 +67,10 @@ def lambda_handler(event, context):
     try:
         productos = obtener_productos_bajo_minimo()
     except Exception as error:  # oracledb.DatabaseError; se importa dentro de la función
-        # ORA-00942: la tabla no existe. Pasa mientras no se cargue db/esquema.sql;
+        # ORA-00942: la tabla no existe. Pasa mientras no se ejecute la Lambda de migración;
         # no es una falla de la Lambda, así que no debe disparar la alarma de errores.
         if "ORA-00942" in str(error):
-            print("La tabla productos todavía no existe: cargar db/esquema.sql en Oracle.")
+            print("La tabla productos todavía no existe: ejecutar la Lambda de migración (db-migrate).")
             return {"productos_bajo_minimo": 0, "estado": "sin_esquema"}
         raise
     if productos:

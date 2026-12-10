@@ -8,8 +8,9 @@ locals {
   name = lower(replace("${var.project}-${var.environment}", "_", "-"))
   tags = merge(var.tags, { Module = "events" })
 
-  notif_name = "${local.name}-notif-pedido"
-  stock_name = "${local.name}-stock-monitor"
+  notif_name   = "${local.name}-notif-pedido"
+  stock_name   = "${local.name}-stock-monitor"
+  migrate_name = "${local.name}-db-migrate"
 
   notif_timeout = 30
   stock_timeout = 60
@@ -63,6 +64,7 @@ resource "aws_cloudwatch_log_group" "notif" {
 }
 
 resource "aws_lambda_function" "notif" {
+  #checkov:skip=CKV_AWS_115:La concurrencia reservada se activa con var.reserve_lambda_concurrency. Las cuentas nuevas y de estudiante tienen límite de 10 ejecuciones y AWS exige dejar 10 sin reservar.
   #checkov:skip=CKV_AWS_117:Fuera de la VPC a propósito (diagrama): solo envía correos por SES y no accede a recursos privados.
   #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
   #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
@@ -74,7 +76,7 @@ resource "aws_lambda_function" "notif" {
   handler                        = "handler.lambda_handler"
   timeout                        = local.notif_timeout
   memory_size                    = 128
-  reserved_concurrent_executions = 5
+  reserved_concurrent_executions = var.reserve_lambda_concurrency ? 5 : -1
   kms_key_arn                    = var.kms_key_arn
 
   tracing_config {
@@ -136,7 +138,7 @@ resource "aws_sns_topic_subscription" "admin" {
 
 # stock-monitor usa `oracledb` (modo thin), que no viene en Lambda. Se instala
 # junto al handler, con ruedas para Linux x86_64 / Python 3.12, sin importar el
-# sistema operativo desde el que se ejecute Terraform. Requiere `pip` en el PATH.
+# sistema operativo desde el que se ejecute Terraform. Requiere Python 3 con pip (`python3 -m pip`).
 resource "terraform_data" "stock_deps" {
   # Se reinstala si cambia requirements.txt o si falta vendor/ (vendor/ no se sube al repo,
   # así que en un clon nuevo o en el CI no existe). timestamp() siempre cambia y fuerza la instalación.
@@ -147,7 +149,7 @@ resource "terraform_data" "stock_deps" {
 
   provisioner "local-exec" {
     working_dir = "${var.lambdas_source_dir}/stock_monitor"
-    command     = "pip install --quiet --upgrade --requirement requirements.txt --target vendor --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:"
+    command     = "python3 -m pip install --quiet --upgrade --requirement requirements.txt --target vendor --platform manylinux2014_x86_64 --platform manylinux_2_28_x86_64 --implementation cp --python-version 3.12 --only-binary=:all:"
   }
 }
 
@@ -168,6 +170,7 @@ resource "aws_cloudwatch_log_group" "stock" {
 }
 
 resource "aws_lambda_function" "stock" {
+  #checkov:skip=CKV_AWS_115:La concurrencia reservada se activa con var.reserve_lambda_concurrency. Las cuentas nuevas y de estudiante tienen límite de 10 ejecuciones y AWS exige dejar 10 sin reservar.
   #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
   function_name                  = local.stock_name
   description                    = "Consulta en Oracle los productos bajo su stock mínimo y avisa por SNS."
@@ -176,7 +179,7 @@ resource "aws_lambda_function" "stock" {
   handler                        = "handler.lambda_handler"
   timeout                        = local.stock_timeout
   memory_size                    = 256
-  reserved_concurrent_executions = 1
+  reserved_concurrent_executions = var.reserve_lambda_concurrency ? 1 : -1
   kms_key_arn                    = var.kms_key_arn
 
   dead_letter_config {
@@ -214,6 +217,59 @@ resource "aws_lambda_function" "stock" {
   ]
 }
 
+# --- Migración del esquema -----------------------------------------------------
+# Misma imagen de código, rol y red que stock-monitor; otro handler (migrar.py).
+# No tiene disparador: se invoca a mano una vez después del apply.
+
+resource "aws_cloudwatch_log_group" "migrate" {
+  name              = "/aws/lambda/${local.migrate_name}"
+  retention_in_days = 365
+  kms_key_id        = var.kms_key_arn
+  tags              = local.tags
+}
+
+resource "aws_lambda_function" "migrate" {
+  #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
+  #checkov:skip=CKV_AWS_116:Se invoca a mano y de forma síncrona: el error vuelve directo a quien la ejecuta, no hay eventos que guardar en una DLQ.
+  #checkov:skip=CKV_AWS_115:Solo se ejecuta a mano una vez por despliegue; reservar concurrencia restaría capacidad a la cuenta sin necesidad.
+  function_name    = local.migrate_name
+  description      = "Crea en Oracle el esquema de Guzfarma (esquema.sql). Se ejecuta a mano tras el apply."
+  role             = local.stock_role_arn
+  runtime          = "python3.12"
+  handler          = "migrar.lambda_handler"
+  timeout          = 120
+  memory_size      = 256
+  kms_key_arn      = var.kms_key_arn
+  filename         = data.archive_file.stock.output_path
+  source_code_hash = data.archive_file.stock.output_base64sha256
+
+  tracing_config {
+    mode = "Active"
+  }
+
+  vpc_config {
+    subnet_ids         = var.app_subnet_ids
+    security_group_ids = [var.sg_lambda_id]
+  }
+
+  environment {
+    variables = {
+      DB_HOST       = var.db_address
+      DB_PORT       = tostring(var.db_port)
+      DB_SERVICE    = var.db_name
+      DB_SECRET_ARN = var.db_secret_arn
+    }
+  }
+
+  tags = local.tags
+
+  depends_on = [
+    aws_cloudwatch_log_group.migrate,
+    aws_iam_role_policy_attachment.stock_vpc,
+    aws_iam_role_policy.stock,
+  ]
+}
+
 resource "aws_cloudwatch_event_rule" "stock_daily" {
   name                = "${local.name}-stock-daily"
   description         = "Dispara stock-monitor una vez al día."
@@ -225,8 +281,10 @@ resource "aws_cloudwatch_event_target" "stock" {
   rule = aws_cloudwatch_event_rule.stock_daily.name
   arn  = aws_lambda_function.stock.arn
 
+  # Sin maximum_event_age_in_seconds el provider manda 0 y AWS lo rechaza (mínimo 60).
   retry_policy {
-    maximum_retry_attempts = 2
+    maximum_retry_attempts       = 2
+    maximum_event_age_in_seconds = 3600
   }
 }
 

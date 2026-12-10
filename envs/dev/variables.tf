@@ -85,3 +85,9 @@ variable "certificate_arn" {
   type        = string
   default     = ""
 }
+
+variable "reserve_lambda_concurrency" {
+  description = "Reserva concurrencia para notif (5) y stock-monitor (1). Requiere una cuenta con límite mayor a 10 ejecuciones simultáneas; las cuentas nuevas no lo permiten."
+  type        = bool
+  default     = false
+}

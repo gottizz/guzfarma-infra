@@ -54,6 +54,8 @@ module "events" {
   ses_sender_email   = var.ses_sender_email
   admin_email        = var.admin_email
   existing_role_arn  = var.lab_role_arn
+
+  reserve_lambda_concurrency = var.reserve_lambda_concurrency
 }
 
 module "compute" {

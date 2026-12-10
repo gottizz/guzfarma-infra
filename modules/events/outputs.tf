@@ -29,3 +29,8 @@ output "stock_lambda_name" {
   description = "Nombre de la Lambda stock-monitor."
   value       = aws_lambda_function.stock.function_name
 }
+
+output "migrate_lambda_name" {
+  description = "Nombre de la Lambda de migración (crea el esquema en Oracle)."
+  value       = aws_lambda_function.migrate.function_name
+}
