@@ -75,10 +75,12 @@ resource "aws_vpc_security_group_egress_rule" "to_sg" {
   description                  = "${each.value.source} to ${each.value.target} TCP ${each.value.port}"
 }
 
-# ALB solo recibe HTTP(S) desde el rango administrado de CloudFront.
+# ALB solo recibe HTTP desde el rango administrado de CloudFront.
+# Solo el puerto 80: CloudFront llega al ALB en http-only, y cada uso de esta prefix list
+# cuenta como 55 reglas (límite por defecto: 60 por security group).
 resource "aws_vpc_security_group_ingress_rule" "alb_cloudfront" {
   #checkov:skip=CKV_AWS_260:Falso positivo: el origen es la prefix list administrada de CloudFront, no 0.0.0.0/0.
-  for_each          = toset(["80", "443"])
+  for_each          = toset(["80"])
   security_group_id = aws_security_group.groups["alb"].id
   prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
   ip_protocol       = "tcp"
@@ -161,7 +163,7 @@ resource "aws_secretsmanager_secret" "payment" {
   name                    = "${local.name}/payment"
   description             = "Payment gateway credentials; populate securely outside Terraform"
   kms_key_id              = aws_kms_key.main.arn
-  recovery_window_in_days = 7
+  recovery_window_in_days = var.secret_recovery_window_days
   tags                    = local.tags
 }
 # No crear aws_secretsmanager_secret_version: nunca guardar credenciales en el código.

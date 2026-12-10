@@ -46,3 +46,14 @@ variable "interface_endpoint_services" {
   type        = list(string)
   default     = ["ecr.api", "ecr.dkr", "logs", "secretsmanager", "ssm", "kms", "sqs", "sns", "email-smtp"]
 }
+
+variable "secret_recovery_window_days" {
+  description = "Días antes de borrar un secreto eliminado. 0 en dev para poder destruir y volver a desplegar; 7-30 en producción."
+  type        = number
+  default     = 0
+
+  validation {
+    condition     = var.secret_recovery_window_days == 0 || (var.secret_recovery_window_days >= 7 && var.secret_recovery_window_days <= 30)
+    error_message = "Secrets Manager solo acepta 0 o un valor entre 7 y 30."
+  }
+}
