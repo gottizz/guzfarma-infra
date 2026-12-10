@@ -20,7 +20,6 @@ module "security" {
   project                    = var.project
   environment                = var.environment
   vpc_id                     = module.network.vpc_id
-  vpc_cidr                   = module.network.vpc_cidr
   app_subnet_ids             = module.network.app_subnet_ids
   endpoint_route_table_ids   = concat(module.network.app_route_table_ids, module.network.db_route_table_ids)
   enable_interface_endpoints = var.enable_interface_endpoints
