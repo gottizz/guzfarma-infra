@@ -87,6 +87,11 @@ module "compute" {
   orders_queue_url     = module.events.orders_queue_url
   orders_queue_arn     = module.events.orders_queue_arn
   existing_role_arn    = var.lab_role_arn
+  api_image            = var.api_image
+  frontend_image       = var.frontend_image
+  min_tasks            = var.min_tasks
+  peak_min_tasks       = var.peak_min_tasks
+  certificate_arn      = var.certificate_arn
 }
 
 # 6. Borde (Cognito, API Gateway, CloudFront, WAF, Route 53) ------- Integrante 5

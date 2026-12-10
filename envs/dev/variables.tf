@@ -59,3 +59,33 @@ variable "lab_role_arn" {
   type        = string
   default     = null
 }
+
+variable "api_image" {
+  description = "Imagen de contenedor de la API. Debe apuntar a una etiqueta existente en ECR."
+  type        = string
+  default     = ""
+}
+
+variable "frontend_image" {
+  description = "Imagen de contenedor del frontend."
+  type        = string
+  default     = "public.ecr.aws/nginx/nginx:stable"
+}
+
+variable "min_tasks" {
+  description = "Tareas mínimas de ECS fuera del horario pico."
+  type        = number
+  default     = 2
+}
+
+variable "peak_min_tasks" {
+  description = "Tareas mínimas durante el horario pico de fin de semana."
+  type        = number
+  default     = 4
+}
+
+variable "certificate_arn" {
+  description = "ARN del certificado de ACM para el listener HTTPS del ALB. Vacío deja el ALB solo en HTTP."
+  type        = string
+  default     = ""
+}
