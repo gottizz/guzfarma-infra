@@ -116,4 +116,7 @@ module "monitoring" {
   db_instance_id    = module.database.db_instance_id
   dlq_name          = module.events.dlq_name
   stock_lambda_name = module.events.stock_lambda_name
+
+  waf_cloudfront_metric_name = module.edge.waf_cloudfront_metric_name
+  waf_alb_metric_name        = module.edge.waf_alb_metric_name
 }

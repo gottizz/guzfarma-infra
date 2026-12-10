@@ -171,6 +171,51 @@ resource "aws_cloudwatch_metric_alarm" "stock_lambda_errors" {
   tags                = local.tags
 }
 
+# --- WAF -----------------------------------------------------------------------
+# Suma lo bloqueado por los dos Web ACL. Las métricas del WAF de CloudFront se
+# publican en us-east-1, la misma región del proyecto.
+
+resource "aws_cloudwatch_metric_alarm" "waf_blocked" {
+  alarm_name          = "${local.name}-waf-bloqueos"
+  alarm_description   = "WAF bloqueó más de ${var.waf_blocked_threshold} solicitudes en 10 minutos: posible ataque (RNF-15)."
+  evaluation_periods  = 1
+  comparison_operator = "GreaterThanThreshold"
+  threshold           = var.waf_blocked_threshold
+  treat_missing_data  = "notBreaching"
+  alarm_actions       = local.actions
+  ok_actions          = local.actions
+  tags                = local.tags
+
+  metric_query {
+    id          = "total"
+    expression  = "FILL(cf, 0) + FILL(alb, 0)"
+    label       = "Solicitudes bloqueadas por WAF"
+    return_data = true
+  }
+
+  metric_query {
+    id = "cf"
+    metric {
+      namespace   = "AWS/WAFV2"
+      metric_name = "BlockedRequests"
+      dimensions  = { WebACL = var.waf_cloudfront_metric_name, Rule = "ALL" }
+      stat        = "Sum"
+      period      = 600
+    }
+  }
+
+  metric_query {
+    id = "alb"
+    metric {
+      namespace   = "AWS/WAFV2"
+      metric_name = "BlockedRequests"
+      dimensions  = { WebACL = var.waf_alb_metric_name, Region = data.aws_region.current.name, Rule = "ALL" }
+      stat        = "Sum"
+      period      = 600
+    }
+  }
+}
+
 # --- Tablero -------------------------------------------------------------------
 
 data "aws_region" "current" {}
