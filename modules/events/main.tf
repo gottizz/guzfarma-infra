@@ -118,6 +118,7 @@ resource "aws_sns_topic_subscription" "admin" {
 resource "terraform_data" "stock_deps" {
   triggers_replace = [
     filesha256("${var.lambdas_source_dir}/stock_monitor/requirements.txt"),
+    length(fileset("${var.lambdas_source_dir}/stock_monitor", "vendor/**")) > 0,
   ]
 
   provisioner "local-exec" {
