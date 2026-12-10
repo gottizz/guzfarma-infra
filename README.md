@@ -13,8 +13,8 @@ desplegada en AWS (us-east-1, 2 zonas de disponibilidad) y definida con Terrafor
 | Seguridad | Security Groups, KMS, Secrets Manager, Parameter Store, endpoints privados | `security` |
 | Datos | RDS Oracle SE2 Multi-AZ (endpoint único :1521), respaldos RMAN en S3 | `database` |
 | Eventos | SQS pedidos + DLQ, Lambda notif-pedido + SES, EventBridge + Lambda stock-monitor + SNS | `events` |
-| Cómputo | ECR, ALB único, ECS Fargate (nginx :80 + API :8080), Service Auto Scaling | `compute` |
-| Borde | Cognito, API Gateway + VPC Link, CloudFront, WAF, Route 53 | `edge` |
+| Cómputo | ECR, ALB interno, ECS Fargate (nginx :80 + API :8080), Service Auto Scaling | `compute` |
+| Borde | Cognito, API Gateway + VPC Link, CloudFront + VPC Origin, WAF, Route 53 | `edge` |
 | Monitoreo | Alarmas de CloudWatch hacia SNS | `monitoring` |
 
 ## Estructura
@@ -92,4 +92,4 @@ Al terminar la demostración se destruye con `terraform destroy`.
 
 ## HTTPS
 
-El laboratorio no tiene dominio propio, así que no hay certificado ACM para el ALB. El tráfico entre CloudFront y el ALB va por HTTP (puerto 80).
+El laboratorio no tiene dominio propio, así que no hay certificado ACM para el ALB. El tráfico entre CloudFront y el ALB va por HTTP (puerto 80), dentro de la red privada de AWS (VPC Origin).

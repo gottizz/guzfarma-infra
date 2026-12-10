@@ -17,9 +17,6 @@ locals {
 }
 
 data "aws_region" "current" {}
-data "aws_ec2_managed_prefix_list" "cloudfront" {
-  name = "com.amazonaws.global.cloudfront.origin-facing"
-}
 
 resource "aws_security_group" "groups" {
   #checkov:skip=CKV2_AWS_5:Falso positivo con for_each: los grupos se asocian en los módulos compute, database, events y edge.
@@ -75,19 +72,8 @@ resource "aws_vpc_security_group_egress_rule" "to_sg" {
   description                  = "${each.value.source} to ${each.value.target} TCP ${each.value.port}"
 }
 
-# ALB solo recibe HTTP desde el rango administrado de CloudFront.
-# Solo el puerto 80: CloudFront llega al ALB en http-only, y cada uso de esta prefix list
-# cuenta como 55 reglas (límite por defecto: 60 por security group).
-resource "aws_vpc_security_group_ingress_rule" "alb_cloudfront" {
-  #checkov:skip=CKV_AWS_260:Falso positivo: el origen es la prefix list administrada de CloudFront, no 0.0.0.0/0.
-  for_each          = toset(["80"])
-  security_group_id = aws_security_group.groups["alb"].id
-  prefix_list_id    = data.aws_ec2_managed_prefix_list.cloudfront.id
-  ip_protocol       = "tcp"
-  from_port         = tonumber(each.value)
-  to_port           = tonumber(each.value)
-  description       = "CloudFront origin-facing TCP ${each.value}"
-}
+# La entrada de CloudFront al ALB (VPC Origin) se define en el módulo edge, porque usa
+# el security group que AWS crea junto con el VPC Origin.
 
 # HTTPS público de salida: pasarela de pago vía NAT (y AWS si no hay endpoints).
 resource "aws_vpc_security_group_egress_rule" "app_https" {

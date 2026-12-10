@@ -2,7 +2,7 @@
 
 **Responsable:** Integrante 4
 
-**Qué crea:** Repositorios ECR, ALB único con reglas por ruta, ECS Fargate con nginx y API, y Service Auto Scaling.
+**Qué crea:** Repositorios ECR, ALB interno (subredes app) con reglas por ruta, ECS Fargate con nginx y API, y Service Auto Scaling.
 
 **Depende de:** network, security, database, events
 
@@ -22,8 +22,8 @@ Mientras no exista la aplicación real, el módulo funciona con imágenes públi
 - `web`: `public.ecr.aws/nginx/nginx:stable` (valor por defecto de `frontend_image`). Se le crea un archivo `/health` al arrancar para pasar el health check.
 - `api`: si `api_image = ""`, se usa `busybox` con `httpd` en el puerto 8080, que responde `/health` y `/api/`.
 
-Con eso, tras el `apply`, `http://<alb_dns_name>` muestra la página de bienvenida de nginx
-y `http://<alb_dns_name>/api/` responde `{"status":"ok"}`.
+Con eso, tras el `apply`, la URL de CloudFront (`url_tienda`) muestra la página de bienvenida de nginx
+y `/api/` responde (con token de Cognito) `{"status":"ok"}`.
 
 Cuando exista la imagen real (la de nginx debe responder `/health` en :80 y la API `/health` en :8080):
 

@@ -300,6 +300,51 @@ resource "aws_wafv2_web_acl" "cloudfront" {
   }
 }
 
+# --- CloudFront -> ALB interno por VPC Origin ----------------------------------
+# CloudFront llega al ALB por la red privada de AWS; el ALB no se expone a internet.
+
+resource "aws_cloudfront_vpc_origin" "alb" {
+  vpc_origin_endpoint_config {
+    name                   = "${local.name}-alb"
+    arn                    = var.alb_arn
+    http_port              = 80
+    https_port             = 443
+    origin_protocol_policy = "http-only"
+
+    origin_ssl_protocols {
+      items    = ["TLSv1.2"]
+      quantity = 1
+    }
+  }
+
+  tags = local.tags
+}
+
+# AWS crea este security group al crear el VPC Origin (no se puede crear ni editar a mano).
+data "aws_security_group" "cloudfront_vpc_origin" {
+  filter {
+    name   = "group-name"
+    values = ["CloudFront-VPCOrigins-Service-SG"]
+  }
+
+  filter {
+    name   = "vpc-id"
+    values = [var.vpc_id]
+  }
+
+  depends_on = [aws_cloudfront_vpc_origin.alb]
+}
+
+resource "aws_vpc_security_group_ingress_rule" "alb_from_cloudfront" {
+  #checkov:skip=CKV_AWS_260:Falso positivo: el origen es el security group del VPC Origin de CloudFront, no 0.0.0.0/0.
+  security_group_id            = var.sg_alb_id
+  referenced_security_group_id = data.aws_security_group.cloudfront_vpc_origin.id
+  ip_protocol                  = "tcp"
+  from_port                    = 80
+  to_port                      = 80
+  description                  = "CloudFront VPC Origin to ALB TCP 80"
+}
+
 data "aws_cloudfront_response_headers_policy" "security_headers" {
   name = "Managed-SecurityHeadersPolicy"
 }
@@ -324,11 +369,8 @@ resource "aws_cloudfront_distribution" "this" {
       value = random_password.origin_header.result
     }
 
-    custom_origin_config {
-      http_port              = 80
-      https_port             = 443
-      origin_protocol_policy = "http-only"
-      origin_ssl_protocols   = ["TLSv1.2"]
+    vpc_origin_config {
+      vpc_origin_id = aws_cloudfront_vpc_origin.alb.id
     }
   }
 

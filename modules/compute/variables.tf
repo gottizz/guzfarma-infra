@@ -19,11 +19,6 @@ variable "vpc_id" {
   type        = string
 }
 
-variable "public_subnet_ids" {
-  description = "Subredes públicas para los nodos del ALB (module.network)."
-  type        = list(string)
-}
-
 variable "app_subnet_ids" {
   description = "Subredes privadas para las tareas ECS (module.network)."
   type        = list(string)

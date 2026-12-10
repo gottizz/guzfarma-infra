@@ -93,10 +93,12 @@ resource "aws_lb" "this" {
   #checkov:skip=CKV_AWS_91:Los logs de acceso del ALB requieren otro bucket S3; en dev se usan las métricas del ALB en CloudWatch.
   #checkov:skip=CKV_AWS_150:El entorno dev se destruye al terminar cada laboratorio; la protección contra borrado bloquearía terraform destroy.
   #checkov:skip=CKV2_AWS_28:Falso positivo: el ALB sí tiene WAF (aws_wafv2_web_acl_association.alb en el módulo edge); Checkov no relaciona recursos entre módulos.
-  name                       = "${local.name}-alb"
-  internal                   = false
+  name = "${local.name}-alb"
+  # Interno: CloudFront entra por VPC Origin y API Gateway por VPC Link, ambos privados.
+  # Un ALB público no es alcanzable desde el VPC Link (API Gateway respondía 503).
+  internal                   = true
   load_balancer_type         = "application"
-  subnets                    = var.public_subnet_ids
+  subnets                    = var.app_subnet_ids
   security_groups            = [var.sg_alb_id]
   drop_invalid_header_fields = true
   enable_deletion_protection = false # dev

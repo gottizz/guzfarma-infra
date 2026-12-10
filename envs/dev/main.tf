@@ -64,7 +64,6 @@ module "compute" {
   project              = var.project
   environment          = var.environment
   vpc_id               = module.network.vpc_id
-  public_subnet_ids    = module.network.public_subnet_ids
   app_subnet_ids       = module.network.app_subnet_ids
   sg_alb_id            = module.security.sg_alb_id
   sg_app_id            = module.security.sg_app_id
@@ -100,6 +99,8 @@ module "edge" {
   alb_listener_arn = module.compute.alb_listener_arn
   app_subnet_ids   = module.network.app_subnet_ids
   sg_vpclink_id    = module.security.sg_vpclink_id
+  vpc_id           = module.network.vpc_id
+  sg_alb_id        = module.security.sg_alb_id
 }
 
 module "monitoring" {
