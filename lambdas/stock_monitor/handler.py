@@ -60,7 +60,15 @@ def armar_mensaje(productos):
 
 
 def lambda_handler(event, context):
-    productos = obtener_productos_bajo_minimo()
+    try:
+        productos = obtener_productos_bajo_minimo()
+    except Exception as error:  # oracledb.DatabaseError; se importa dentro de la función
+        # ORA-00942: la tabla no existe. Pasa mientras no se cargue db/esquema.sql;
+        # no es una falla de la Lambda, así que no debe disparar la alarma de errores.
+        if "ORA-00942" in str(error):
+            print("La tabla productos todavía no existe: cargar db/esquema.sql en Oracle.")
+            return {"productos_bajo_minimo": 0, "estado": "sin_esquema"}
+        raise
     if productos:
         sns.publish(
             TopicArn=os.environ["ALERTS_TOPIC_ARN"],
