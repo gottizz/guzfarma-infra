@@ -107,7 +107,7 @@ variable "min_tasks" {
 variable "max_tasks" {
   description = "Máximo de tareas (RNF-09)."
   type        = number
-  default     = 8
+  default     = 20
 }
 
 variable "cpu_target" {
