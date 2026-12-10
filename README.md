@@ -79,16 +79,3 @@ probar, capturar pantallas y hacer `terraform destroy`.
 
 - [División del trabajo](docs/division-trabajo.md): qué hace cada integrante y en qué orden se integra.
 - [Flujo de Git](docs/flujo-git.md): ramas, commits y Pull Requests.
-
-## Estado del avance
-
-| Módulo | Responsable | Estado |
-|---|---|---|
-| bootstrap | Integrante 1 | Listo |
-| network | Integrante 1 | Por hacer |
-| security | Integrante 2 | Por hacer |
-| database | Integrante 3 | Por hacer |
-| events | Integrante 3 | Por hacer |
-| compute | Integrante 4 | Por hacer |
-| edge | Integrante 5 | Por hacer |
-| monitoring | Integrante 1 | Por hacer |
