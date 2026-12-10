@@ -1,9 +1,3 @@
-# =============================================================================
-# Guzfarma - entorno dev
-# Une los 7 módulos. Cada módulo tiene un responsable (ver docs/division-trabajo.md).
-# Responsable de este archivo y de la integración: Integrante 1.
-# =============================================================================
-
 locals {
   common_tags = {
     Project     = var.project
@@ -12,7 +6,6 @@ locals {
   }
 }
 
-# 1. Red ---------------------------------------------------------- Integrante 1
 module "network" {
   source = "../../modules/network"
 
@@ -21,7 +14,6 @@ module "network" {
   single_nat_gateway = var.single_nat_gateway
 }
 
-# 2. Seguridad ---------------------------------------------------- Integrante 2
 module "security" {
   source = "../../modules/security"
 
@@ -34,7 +26,6 @@ module "security" {
   enable_interface_endpoints = var.enable_interface_endpoints
 }
 
-# 3. Base de datos ------------------------------------------------ Integrante 3
 module "database" {
   source = "../../modules/database"
 
@@ -46,10 +37,9 @@ module "database" {
   multi_az            = var.db_multi_az
   deletion_protection = var.db_deletion_protection
 
-  backup_retention_days = 7 # en dev; prod usa 35 (RNF-17)
+  backup_retention_days = 7
 }
 
-# 4. Eventos (SQS, Lambda, SES, SNS, EventBridge) ----------------- Integrante 3
 module "events" {
   source = "../../modules/events"
 
@@ -67,7 +57,6 @@ module "events" {
   existing_role_arn  = var.lab_role_arn
 }
 
-# 5. Cómputo (ECR, ALB, ECS Fargate, Auto Scaling) ----------------- Integrante 4
 module "compute" {
   source = "../../modules/compute"
 
@@ -87,9 +76,13 @@ module "compute" {
   orders_queue_url     = module.events.orders_queue_url
   orders_queue_arn     = module.events.orders_queue_arn
   existing_role_arn    = var.lab_role_arn
+
+  api_image      = var.api_image
+  frontend_image = var.frontend_image
+  min_tasks      = var.min_tasks
+  peak_min_tasks = var.peak_min_tasks
 }
 
-# 6. Borde (Cognito, API Gateway, CloudFront, WAF, Route 53) ------- Integrante 5
 module "edge" {
   source = "../../modules/edge"
 
@@ -107,7 +100,6 @@ module "edge" {
   sg_vpclink_id    = module.security.sg_vpclink_id
 }
 
-# 7. Monitoreo (alarmas CloudWatch) -------------------------------- Integrante 1
 module "monitoring" {
   source = "../../modules/monitoring"
 

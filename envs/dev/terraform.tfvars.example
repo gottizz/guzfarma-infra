@@ -8,6 +8,8 @@ single_nat_gateway         = true
 enable_interface_endpoints = false
 db_multi_az                = false
 db_deletion_protection     = false
+min_tasks      = 1
+peak_min_tasks = 1
 
 # Solo si usan AWS Academy Learner Lab (no se pueden crear roles IAM):
 # lab_role_arn = "arn:aws:iam::<ACCOUNT_ID>:role/LabRole"

@@ -16,8 +16,6 @@ variable "region" {
   default     = "us-east-1"
 }
 
-# --- Interruptores de costo (en dev conviene apagarlos mientras se prueba) ---
-
 variable "single_nat_gateway" {
   description = "true = una sola NAT Gateway (ahorra ~32 USD/mes)."
   type        = bool
@@ -42,8 +40,6 @@ variable "db_deletion_protection" {
   default     = false
 }
 
-# --- Datos que cada grupo debe completar en terraform.tfvars ---
-
 variable "ses_sender_email" {
   description = "Correo remitente de las confirmaciones (se verifica en SES)."
   type        = string
@@ -58,4 +54,28 @@ variable "lab_role_arn" {
   description = "ARN del rol existente si la cuenta no permite crear roles IAM (AWS Academy: LabRole). null = crear roles."
   type        = string
   default     = null
+}
+
+variable "api_image" {
+  description = "Imagen de la API (puerto 8080), p. ej. <ecr_api_url>:<tag>. Vacío = imagen de prueba."
+  type        = string
+  default     = ""
+}
+
+variable "frontend_image" {
+  description = "Imagen del frontend nginx (puerto 80)."
+  type        = string
+  default     = "public.ecr.aws/nginx/nginx:stable"
+}
+
+variable "min_tasks" {
+  description = "Mínimo de tareas ECS en horario normal."
+  type        = number
+  default     = 2
+}
+
+variable "peak_min_tasks" {
+  description = "Mínimo de tareas ECS en fines de semana y fin de mes."
+  type        = number
+  default     = 4
 }
