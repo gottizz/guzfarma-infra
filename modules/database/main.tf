@@ -83,6 +83,9 @@ resource "aws_iam_role_policy" "rds_s3" {
 }
 
 resource "aws_db_instance" "this" {
+  #checkov:skip=CKV_AWS_118:El monitoreo mejorado necesita otro rol IAM y cobra logs en CloudWatch; en dev basta Performance Insights, que ya está activado.
+  #checkov:skip=CKV_AWS_293:Se controla con var.deletion_protection: false en dev para poder destruir el entorno, true en producción.
+  #checkov:skip=CKV_AWS_157:Se controla con var.multi_az: Single-AZ en dev por costo y Multi-AZ en la demo (db_multi_az = true).
   identifier = "${local.name}-oracle"
 
   engine            = var.engine
@@ -122,6 +125,7 @@ resource "aws_db_instance" "this" {
   tags                            = local.tags
   enabled_cloudwatch_logs_exports = ["alert", "audit", "listener", "trace"]
   auto_minor_version_upgrade      = true
+  copy_tags_to_snapshot           = true
 }
 
 resource "aws_db_instance_role_association" "s3" {
@@ -133,6 +137,7 @@ resource "aws_db_instance_role_association" "s3" {
 # --- Respaldos RMAN ----------------------------------------------------------
 
 resource "aws_s3_bucket" "rman" {
+  #checkov:skip=CKV2_AWS_62:Los respaldos RMAN no disparan ningún proceso; no se necesitan notificaciones de eventos.
   #checkov:skip=CKV_AWS_18:El logging de acceso S3 requiere un segundo bucket que genera costos; la trazabilidad se cubre con CloudTrail a nivel de cuenta.
   #checkov:skip=CKV_AWS_144:La replicación entre regiones duplica el costo de almacenamiento; el entorno de desarrollo acepta un RPO de 24 horas.
 

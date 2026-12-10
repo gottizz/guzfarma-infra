@@ -63,6 +63,7 @@ resource "aws_cloudwatch_log_group" "notif" {
 }
 
 resource "aws_lambda_function" "notif" {
+  #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
   #checkov:skip=CKV_AWS_116:La Lambda consume mensajes SQS y los mensajes fallidos se gestionan mediante orders_dlq, configurada con redrive_policy en la cola orders.
 
   function_name                  = local.notif_name
@@ -165,6 +166,7 @@ resource "aws_cloudwatch_log_group" "stock" {
 }
 
 resource "aws_lambda_function" "stock" {
+  #checkov:skip=CKV_AWS_272:La firma de código requiere AWS Signer y un perfil de firma; en dev Terraform empaqueta el código directamente desde el repositorio.
   function_name                  = local.stock_name
   description                    = "Consulta en Oracle los productos bajo su stock mínimo y avisa por SNS."
   role                           = local.stock_role_arn

@@ -149,6 +149,7 @@ resource "aws_apigatewayv2_route" "api" {
 }
 
 resource "aws_apigatewayv2_stage" "default" {
+  #checkov:skip=CKV_AWS_76:Los logs de acceso necesitan un log group propio con KMS y retención; en dev se usan las métricas por defecto de API Gateway.
   api_id = aws_apigatewayv2_api.this.id
 
   name        = "$default"
@@ -172,6 +173,7 @@ resource "random_password" "origin_header" {
 }
 
 resource "aws_wafv2_web_acl" "cloudfront" {
+  #checkov:skip=CKV2_AWS_31:Los logs del WAF requieren Kinesis Firehose o un log group aws-waf-logs-*; en dev se usan las métricas y sampled requests, ya activados.
   provider = aws.us_east_1
 
   name  = "${local.name}-cloudfront-waf"
@@ -254,6 +256,28 @@ resource "aws_wafv2_web_acl" "cloudfront" {
   }
 
   rule {
+    name     = "AWSManagedRulesKnownBadInputsRuleSet"
+    priority = 35
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "known-bad-inputs"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
     name     = "RateLimit"
     priority = 40
 
@@ -276,7 +300,17 @@ resource "aws_wafv2_web_acl" "cloudfront" {
   }
 }
 
+data "aws_cloudfront_response_headers_policy" "security_headers" {
+  name = "Managed-SecurityHeadersPolicy"
+}
+
 resource "aws_cloudfront_distribution" "this" {
+  #checkov:skip=CKV2_AWS_47:El WAF de CloudFront ya incluye AWSManagedRulesKnownBadInputsRuleSet (Log4j); el control además exige AnonymousIpList, que bloquearía a clientes que navegan con VPN.
+  #checkov:skip=CKV_AWS_374:La venta online no se limita por país en esta etapa del proyecto.
+  #checkov:skip=CKV_AWS_310:Cada comportamiento tiene un solo origen; un origen de respaldo duplicaría toda la infraestructura.
+  #checkov:skip=CKV_AWS_86:Los logs estándar de CloudFront necesitan un bucket S3 con ACL; en dev se usan las métricas de CloudFront.
+  #checkov:skip=CKV_AWS_174:Sin dominio propio se usa el certificado por defecto de CloudFront, que no deja elegir la versión mínima de TLS; con dominio se aplica TLSv1.2_2021.
+  #checkov:skip=CKV_AWS_305:El origen por defecto es el ALB con la app web, que responde la ruta /; no es un bucket S3 estático.
   enabled = true
 
   web_acl_id = aws_wafv2_web_acl.cloudfront.arn
@@ -317,6 +351,9 @@ resource "aws_cloudfront_distribution" "this" {
   default_cache_behavior {
     target_origin_id       = "alb"
     viewer_protocol_policy = "redirect-to-https"
+
+    # Cabeceras de seguridad administradas: HSTS, X-Frame-Options, X-Content-Type-Options, etc.
+    response_headers_policy_id = data.aws_cloudfront_response_headers_policy.security_headers.id
 
     allowed_methods = [
       "GET",
@@ -392,6 +429,7 @@ resource "aws_cloudfront_distribution" "this" {
 }
 
 resource "aws_wafv2_web_acl" "alb" {
+  #checkov:skip=CKV2_AWS_31:Los logs del WAF requieren Kinesis Firehose o un log group aws-waf-logs-*; en dev se usan las métricas y sampled requests, ya activados.
   name  = "${local.name}-alb-waf"
   scope = "REGIONAL"
 
@@ -504,6 +542,28 @@ resource "aws_wafv2_web_acl" "alb" {
     visibility_config {
       cloudwatch_metrics_enabled = true
       metric_name                = "alb-ip-reputation"
+      sampled_requests_enabled   = true
+    }
+  }
+
+  rule {
+    name     = "AWSManagedRulesKnownBadInputsRuleSet"
+    priority = 35
+
+    override_action {
+      none {}
+    }
+
+    statement {
+      managed_rule_group_statement {
+        name        = "AWSManagedRulesKnownBadInputsRuleSet"
+        vendor_name = "AWS"
+      }
+    }
+
+    visibility_config {
+      cloudwatch_metrics_enabled = true
+      metric_name                = "alb-known-bad-inputs"
       sampled_requests_enabled   = true
     }
   }

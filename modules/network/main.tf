@@ -16,6 +16,7 @@ locals {
 # --- VPC e Internet Gateway --------------------------------------------------
 
 resource "aws_vpc" "this" {
+  #checkov:skip=CKV2_AWS_11:Los flow logs cobran por GB enviado a CloudWatch; se activarían en producción.
   cidr_block = var.vpc_cidr
 
   # Los endpoints privados y el endpoint de RDS necesitan DNS dentro de la VPC.
@@ -23,6 +24,12 @@ resource "aws_vpc" "this" {
   enable_dns_hostnames = true
 
   tags = merge(local.tags, { Name = "${local.name}-vpc" })
+}
+
+# El security group por defecto queda sin reglas: nada puede usarlo por accidente.
+resource "aws_default_security_group" "this" {
+  vpc_id = aws_vpc.this.id
+  tags   = merge(local.tags, { Name = "${local.name}-default-sg-cerrado" })
 }
 
 resource "aws_internet_gateway" "this" {
@@ -38,7 +45,7 @@ resource "aws_subnet" "public" {
   vpc_id                  = aws_vpc.this.id
   cidr_block              = var.public_subnet_cidrs[count.index]
   availability_zone       = var.azs[count.index]
-  map_public_ip_on_launch = true
+  map_public_ip_on_launch = false
 
   tags = merge(local.tags, {
     Name = "${local.name}-public-${local.az_suffix[count.index]}"
